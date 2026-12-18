@@ -1,6 +1,5 @@
 // Tagged — service worker
-// Caches the app shell so the app loads and works with zero network connection.
-
+// App files: network first (updates show up at once), cache as offline fallback.
 const CACHE_NAME = 'tagged-cache-v7';
 const ASSETS = [
   './index.html',
@@ -26,21 +25,30 @@ self.addEventListener('activate', (event)=>{
   self.clients.claim();
 });
 
-// Cache-first strategy: serve from cache immediately, update cache in background.
 self.addEventListener('fetch', (event)=>{
   if(event.request.method !== 'GET') return;
+  const sameOrigin = new URL(event.request.url).origin === self.location.origin;
 
-  event.respondWith(
-    caches.match(event.request).then((cached)=>{
-      const networkFetch = fetch(event.request).then((response)=>{
+  if(sameOrigin){
+    event.respondWith(
+      fetch(event.request, { cache:'no-cache' }).then((response)=>{
         if(response && response.status === 200){
           const copy = response.clone();
           caches.open(CACHE_NAME).then((cache)=> cache.put(event.request, copy));
         }
         return response;
-      }).catch(()=> cached);
+      }).catch(()=> caches.match(event.request).then((c)=> c || caches.match('./index.html')))
+    );
+    return;
+  }
 
-      return cached || networkFetch;
-    })
+  event.respondWith(
+    caches.match(event.request).then((cached)=> cached || fetch(event.request).then((response)=>{
+      if(response && response.status === 200){
+        const copy = response.clone();
+        caches.open(CACHE_NAME).then((cache)=> cache.put(event.request, copy));
+      }
+      return response;
+    }))
   );
 });
