@@ -142,9 +142,9 @@ openPrintWindow=function(html,...rest){
 };
 
 /* ===== Private marks, karigar parchi + tag, close day, delivered hide, look ===== */
-const MARKS={vip:'⭐ VIP',check:'🔍 Bareek',wait:'⏳ Wait'};
+const MARKS={vip:'⭐',check:'🔍',wait:'⏳'};   // symbols only, no words
 const isOwner=()=>state.currentUserRole==='owner';
-const mk=c=>isOwner()&&c?(c.tags||[]).map(t=>MARKS[t]).join(' '):'';   // never printed anywhere
+const mk=c=>isOwner()&&c?(c.tags||[]).map(t=>MARKS[t]).join(''):'';   // never printed anywhere
 
 // marks on cards and list (owner screen only)
 const tk2=ticketHTML;
