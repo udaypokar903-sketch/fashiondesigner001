@@ -14,8 +14,11 @@ function nextFree(slots){
 }
 const slotsNow=()=>Math.max(1,parseInt($c('capSlots').value)||1);
 function capHint(){
-  const d=$c('newOrderDue').value;
-  $c('capHint').textContent=d?`${formatDate(d)}: ${dayLoad(d)}/${cap.capacity} bhare${dayOff(d)?' (chhutti)':''}`:'';
+  const d=$c('newOrderDue').value, el=$c('capHint'); if(!d){ el.innerHTML=''; return; }
+  const list=state.orders.filter(o=>o.dueDate===d), n=dayLoad(d), off=dayOff(d), full=off||n>=cap.capacity;
+  el.innerHTML=`<div style="border:1px solid ${full?'var(--thread)':'var(--border)'};background:${full?'var(--thread-soft)':'var(--card)'};border-radius:12px;padding:12px 14px"><div style="font-size:18px;font-weight:700">${formatDate(d)} · ${n}/${cap.capacity} ${off?'chhutti':full?'FULL':''}</div>`+
+   (full&&!$c('capUrgent').checked?'<div style="color:var(--thread);font-size:12.5px;font-weight:600;margin-top:4px">Ye din full hai. Doosri date chuno, ya Urgent tick karo.</div>':'')+
+   list.map(o=>`<div style="font-size:13px;margin-top:6px"><b>${noOf(o.customerId)||'–'}</b> ${escapeHTML((customerById(o.customerId)||{}).name||'')} · ${escapeHTML(o.garment)}${o.urgent?' (URGENT)':''}</div>`).join('')+'</div>';
 }
 function capSuggest(){
   $c('newOrderDue').value=$c('capUrgent').checked?todayStr():nextFree(slotsNow());
@@ -29,7 +32,7 @@ const save0=saveNewOrder;
 saveNewOrder=async function(){
   if(capBusy) return;                       // double tap = two orders
   const d=$c('newOrderDue').value, slots=slotsNow(), urgent=$c('capUrgent').checked;
-  if(d&&!urgent&&!dayFits(d,slots)&&!confirm('Ye din full ya band hai. Phir bhi order lena hai?')) return;
+  if(d&&!urgent&&!dayFits(d,slots)){ showToast('Ye din full hai. Doosri date chuno ya Urgent tick karo'); return; }
   capBusy=true;
   try{
     const n=state.orders.length; await save0();
@@ -48,7 +51,7 @@ async function saveCap(){
 
 // build UI once
 $c('newOrderDue').closest('.row-2').insertAdjacentHTML('afterend',
- '<div class="row-2"><div class="field"><label>Kitni jagah lega</label><input type="number" id="capSlots" min="1" value="1"></div><div class="field"><label>&nbsp;</label><label style="display:flex;gap:8px;align-items:center;padding:12px 0"><input type="checkbox" id="capUrgent" style="width:auto"> Urgent (aaj)</label></div></div><p id="capHint" style="font-size:12.5px;color:var(--muted);margin:-6px 0 14px"></p>');
+ '<div class="row-2"><div class="field"><label>Kitni jagah lega</label><input type="number" id="capSlots" min="1" value="1"></div><div class="field"><label>&nbsp;</label><label style="display:flex;gap:8px;align-items:center;padding:12px 0"><input type="checkbox" id="capUrgent" style="width:auto"> Urgent (aaj)</label></div></div><div id="capHint" style="margin:-6px 0 14px"></div>');
 $c('capSlots').oninput=$c('capUrgent').onchange=capSuggest;
 $c('newOrderDue').onchange=capHint;
 document.querySelector('[onclick="openWordFieldManager()"]').previousElementSibling.insertAdjacentHTML('beforebegin',
