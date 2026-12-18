@@ -1,7 +1,7 @@
 // Tagged — service worker
 // Caches the app shell so the app loads and works with zero network connection.
 
-const CACHE_NAME = 'tagged-cache-v2';
+const CACHE_NAME = 'tagged-cache-v3';
 const ASSETS = [
   './index.html',
   './app.js',
