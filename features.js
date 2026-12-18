@@ -146,15 +146,7 @@ const MARKS={vip:'⭐',check:'🔍',wait:'⏳'};   // symbols only, no words
 const isOwner=()=>state.currentUserRole==='owner';
 const mk=c=>isOwner()&&c?(c.tags||[]).map(t=>MARKS[t]).join(''):'';   // never printed anywhere
 
-// marks on cards and list (owner screen only)
-const tk2=ticketHTML;
-ticketHTML=o=>{ const m=mk(customerById(o.customerId)); const h=tk2(o);
-  return m?h.replace('<div class="ticket-meta">',`<div class="ticket-meta" style="color:var(--thread);font-weight:600">${m}</div><div class="ticket-meta">`):h; };
-const cl1=renderCustomersList;
-renderCustomersList=function(){ cl1();
-  document.querySelectorAll('#customersList .customer-row').forEach(r=>{
-    const c=customerById((r.getAttribute('onclick').match(/'([^']+)'/)||[])[1]);
-    if(c&&mk(c)) r.querySelector('.customer-name').append(' '+mk(c)); }); };
+// marks are NOT shown on cards or in the lists, only inside the customer page
 
 // edit marks + private note on the customer page
 $c('custDetailInfo').insertAdjacentHTML('afterend','<div id="priv"></div>');
