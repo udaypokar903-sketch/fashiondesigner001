@@ -67,3 +67,69 @@ enterShop=async function(shopId,...rest){
     $c('capNum').value=cap.capacity; $c('capSun').checked=cap.sunday;
   },()=>{});
 };
+
+/* ===== Customer number = bill number (same on every device) ===== */
+let numBusy=false, numFail=false, billOrder=null, slipCust=null;
+const noOf=id=>customerById(id)?.no||'';
+
+// Numbers come from a Firestore transaction, so two devices can never give the same number
+async function assignNumbers(){
+  if(numBusy||numFail||state.currentUserRole!=='owner'||!navigator.onLine||!currentShopId) return;
+  const todo=state.customers.filter(c=>!c.no).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
+  if(!todo.length) return;
+  numBusy=true;
+  try{
+    for(const c of todo){
+      const shopRef=fbDb.collection('shops').doc(currentShopId), cRef=shopRef.collection('customers').doc(c.id);
+      c.no=await fbDb.runTransaction(async tx=>{
+        const [s,cd]=await Promise.all([tx.get(shopRef),tx.get(cRef)]);
+        if(cd.exists&&cd.data().no) return cd.data().no;   // already numbered on another device
+        const n=((s.data()||{}).lastNo||0)+1;
+        tx.set(shopRef,{lastNo:n},{merge:true});
+        if(cd.exists) tx.update(cRef,{no:n}); else tx.set(cRef,{...c,no:n},{merge:true});
+        return n;
+      });
+      await dbPut('customers',c);
+    }
+  }catch(e){ numFail=true; console.warn('numbering failed',e); }
+  finally{ numBusy=false; renderAll(); }
+}
+const ra0=renderAll;
+renderAll=function(){ ra0(); assignNumbers(); };
+
+// number on cards, customer list, customer page
+const tk1=ticketHTML;
+ticketHTML=o=>tk1(o).replace('<div class="ticket-name">',`<div class="ticket-name"><b style="background:var(--ink);color:var(--linen);border-radius:6px;padding:0 7px;margin-right:6px">${noOf(o.customerId)||'–'}</b>`);
+
+const cl0=renderCustomersList;
+renderCustomersList=function(){
+  const box=$c('customerSearch'), q=box.value.trim(), num=/^\d{1,4}$/.test(q);
+  if(num) box.value=''; cl0(); if(num) box.value=q;
+  document.querySelectorAll('#customersList .customer-row').forEach(r=>{
+    const c=customerById((r.getAttribute('onclick').match(/'([^']+)'/)||[])[1]); if(!c) return;
+    if(c.no) r.querySelector('.avatar').textContent=c.no;
+    if(num&&c.no!==+q) r.remove();
+  });
+};
+const hm0=renderHomeOrders;
+renderHomeOrders=function(){
+  hm0(); const q=$c('homeSearch').value.trim();
+  if(/^\d{1,4}$/.test(q)) $c('homeOrderList').innerHTML=visibleOrders().filter(o=>noOf(o.customerId)===+q).map(ticketHTML).join('')||emptyStateHTML('Is number ka order nahi','Number check karo');
+};
+const cd0=openCustomerDetail;
+openCustomerDetail=function(id){ cd0(id); const c=customerById(id); if(c&&c.no) $c('custDetailName').textContent=`${c.no} · ${c.name}`; };
+
+// bill: customer number as receipt no, fixed order date as bill date; slip gets the number too
+const pr0=printReceipt;
+printReceipt=function(id){ billOrder=state.orders.find(o=>o.id===id)||null; try{ pr0(id); } finally{ billOrder=null; } };
+const ms0=printMeasurementSlip;
+printMeasurementSlip=function(cid,g){ slipCust=customerById(cid)||null; try{ ms0(cid,g); } finally{ slipCust=null; } };
+const pw0=openPrintWindow;
+openPrintWindow=function(html,...rest){
+  if(billOrder){
+    html=html.replace(/(Receipt no\. <\/span><b>)#[^<]*/,`$1${noOf(billOrder.customerId)||'—'}`)
+             .replace(/(rc-label">Date <\/span><b>)[^<]*/,`$1${formatDate(billOrder.orderDate)}`);
+  }
+  if(slipCust&&slipCust.no) html=html.replace('<div class="slip-meta"><b>',`<div class="slip-meta"><b style="font-size:20px">${slipCust.no}</b> · <b>`);
+  return pw0(html,...rest);
+};
